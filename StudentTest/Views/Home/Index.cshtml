@@ -1,0 +1,249 @@
+﻿@{
+    ViewBag.Title = "Home Page";
+}
+
+<div class="container">
+    <div class="row">
+        <div class="col-sm-4 p-2 shadow">
+            <div class="card card-header text-bg-success fs-3">
+                Register Now
+            </div>
+            <form action="" method="post" id="form" class="col-form-label-sm">
+                <input type="hidden" id="hidden" />
+                <input type="text" name="name" id="name" placeholder="your name" class="form-control my-2">
+                <input type="text" name="college" id="college" class="form-control mb-2" placeholder="college">
+                <select name="course" id="course" class="form-select mb-2">
+                    <option selected disabled>---Select Your Course--</option>
+                    <option value="BCA">BCA</option>
+                    <option value="MCA">MCA</option>
+                    <option value="Diploma">Diploma</option>
+                </select>
+                <select name="State" id="state" class="form-select mb-2">
+                    <option value="" selected disabled>----Select Your State---</option>
+                    @if (ViewBag.state != null)
+                    {
+                        foreach (System.Data.DataRow row in ViewBag.state.Rows)
+                        {
+                            <option value="@row["s_id"]">@row["state_name"] </option>
+                        }
+                    }
+
+                </select>
+                <select name="city" id="city" class="form-select mb-2">
+                    <option  selected disabled>----select your City----</option>
+                </select>
+                <input type="radio" name="gender" id="male" value="male"> <label for="male">Male</label>
+                <input type="radio" name="gender" id="female" value="female"> <label for="female">Female</label>
+                <input type="button" name="" id="btnsave" value="submit" class="btn btn-success m-2">
+                <input type="button" name="" style="display:none" id="btnedit" value="Edit" class="btn btn-success m-2">
+
+            </form>
+        </div>
+        <div class="col-sm-8 p-2 shadow ">
+            <div class="card card-header text-bg-primary text-center text-center fs-3">Student DATA</div>
+            <table class="table table-striped table-responsive table-success table-hover">
+                <thead class="bg-success">
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Course</th>
+                        <th>State</th>
+                        <th>City</th>
+                        <th>Gender</th>
+                        <th>College</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    
+</div>
+<script src="~/Content/jQuery/jquery-3.7.1.min.js"></script>
+<script>
+    $(document).ready(function () {
+        selectdata();
+        $("#state").change(function () {
+            var s_id = $(this).val();
+            $.ajax({
+                url: '/home/getcity',
+                type: 'GET',
+                data: { s_id: s_id },
+                success: function (res) {
+                    $("#city").empty();
+                    $.each(res, function (i, obj) {
+                        $("#city").append(`
+                        <option value='${obj.c_id}'>${obj.city}</option>
+                        `);
+                    })
+                },
+                error: function () {
+                    alert('server error');
+                }
+            })
+        });
+
+        //Delete student from database----
+        $("tbody").on('click', '.btn_delete', function () {
+            var btn_delete = $(this)
+            if (confirm('Are You sure want to delete?')) {
+                $.ajax({
+                    url: '/home/deletestudent',
+                    type: 'post',
+                    data: { st_id: btn_delete.data("st_id") },
+                    success: function (res) {
+                        alert('data deleted successfully');
+                        btn_delete.closest('tr').fadeOut(500, function () {
+                            $(this).remove();
+                        })
+                    }
+                })
+            }
+
+        });
+
+        //edit form -----
+        $("tbody").on('click', '.btn_edit', function () {
+            btn_edit = $(this);
+            if (confirm('Are you sure want to edit?')) {
+                $.ajax({
+                    url: '/home/getoneuser',
+                    type: 'GET',
+                    data: { st_id: btn_edit.data('st_id') },
+                    success: function (res) {
+                        console.log(res);
+                        $("#btnsave").hide();
+                        $("#btnedit").show();
+                        $("input[name='gender'][value='" + res.gender + "']").prop('checked', true);
+                        $("#name").val(res.name);
+                        $("#college").val(res.college);
+                        $("#course").val(res.course)
+                        $("#state").val(res.state);
+                        $("#hidden").val(res.st_id);
+                        //After setting state,call you getCity API and then set the city inside success.
+                        $.ajax({
+                            url: '/home/getCity',
+                            type: 'GET',
+                            data: { s_id: res.state },
+                            success: function (cityList) {
+                                console.log(cityList);
+                                $("#city").empty();
+                                $.each(cityList, function (i, obj) {
+                                    $("#city").append(`
+                                    <option value='${obj.c_id}'>${obj.city}</option>
+                                    `);
+                                });
+                                console.log($("#city option").length);
+                                //NOW set city value----->
+                                $("#city").val(res.city);
+                            },
+                            error: function () {
+                                alert('Server Error');
+                            }
+                        });
+                       
+                    },
+                    error: function () {
+                        alert('error');
+                    }
+                })
+            }
+        })
+        //save form data of edited---->
+        $("#btnedit").click(function () {
+            $.ajax({
+                url: '/home/editform',
+                type: 'post',
+                data: {
+                    st_id: $("#hidden").val(),
+                    name: $("#name").val(),
+                    college: $("#college").val(),
+                    course: $("#course").val(),
+                    state: $("#state").val(),
+                    city: $("#city").val(),
+                    gender: $('input[name="gender"]:checked').val()
+
+
+                },
+                success: function () {
+                    alert('data edited successfully');
+                    $("#btnsave").show();
+                    $("#btnedit").hide();
+                    $("tbody").empty();
+                    selectdata();
+                    document.getElementById("form").reset();
+                },
+                error: function () {
+                    alert('error accurred');
+                }
+            })
+        })
+        //select data from database---
+        function selectdata() {
+            $.ajax({
+                url: '/home/selectdata',
+                type: 'get',
+                success: function (res) {
+                    if (res != null) {
+                        $("tbody").empty();
+                        $.each(res, function (i, obj) {
+                           
+                            $("tbody").append(`
+                            <tr>
+                            <td>${obj.st_id}</td>
+                            <td>${obj.name}</td>
+                             <td>${obj.course}</td>
+                              <td>${obj.state}</td>
+                               <td>${obj.city}</td>
+                                <td>${obj.gender}</td>
+                                <td>${obj.college}</td>
+                                <td>
+                                <button class='btn btn-danger btn-sm btn_delete' data-st_id='${obj.st_id}'>Delete</button>
+                                <button class='btn btn_edit btn-success btn-sm' data-st_id='${obj.st_id}' >edit</button>
+                                </td>
+
+                            </tr>
+
+                            `)
+                        })
+                    }
+
+                },
+                error: function () {
+                    alert('error');
+                }
+            })
+        }
+        $("#btnsave").click(function () {
+         
+            $.ajax({
+                url: '/home/Index',
+                type: 'POST',
+                data: {
+                    name: $("#name").val(),
+                    college: $("#college").val(),
+                    course: $("#course").val(),
+                    state: $("#state").val(),
+                    city: $("#city").val(),
+                    gender : $('input[name="gender"]:checked').val()
+                },
+              
+                success: function (rs) {
+                    if (rs != null) {
+                        alert('data saved');
+                        selectdata();
+                        document.getElementById("form").reset();
+                      
+                    }
+                },
+                error: function () {
+                    alert("error");
+                }
+                
+            })
+        })
+
+    })
+</script>
